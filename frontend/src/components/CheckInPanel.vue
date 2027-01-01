@@ -12,20 +12,29 @@
 					<span @click="navigate" class="underline">{{ __("View List") }}</span>
 				</router-link>
 			</div>
-			<Button
-				class="mt-4 mb-1 drop-shadow-sm py-5 text-base"
+			<!-- gray while loading, so the wrong color never shows before the last log is known -->
+			<button
+				type="button"
+				class="mt-4 mb-1"
+				:class="[
+					ACTION_BUTTON_CLASSES,
+					checkins.list.loading ? 'bg-gray-500' : nextAction.buttonClasses,
+				]"
 				id="open-checkin-modal"
-				:loading="checkins.list.loading"
+				:disabled="checkins.list.loading"
 				@click="handleEmployeeCheckin"
 			>
-				<template #prefix>
-					<FeatherIcon
-						:name="nextAction.action === 'IN' ? 'arrow-right-circle' : 'arrow-left-circle'"
-						class="w-4"
-					/>
+				<LoadingIndicator v-if="checkins.list.loading" class="h-10 w-10 shrink-0" />
+				<template v-else>
+					<FeatherIcon :name="nextAction.icon" class="h-10 w-10 shrink-0" aria-hidden="true" />
+					<span class="flex flex-col items-center">
+						<span lang="km" class="text-2xl font-bold leading-relaxed">
+							{{ nextAction.khmerLabel }}
+						</span>
+						<span class="text-base font-medium">{{ nextAction.label }}</span>
+					</span>
 				</template>
-				{{ nextAction.label }}
-			</Button>
+			</button>
 		</template>
 
 		<div v-else class="font-medium text-sm text-gray-500 mt-1.5">
@@ -70,15 +79,35 @@
 				</div>
 			</template>
 
-			<Button :loading="checkins.insert.loading" variant="solid" class="w-full py-5 text-sm disabled:bg-gray-700" @click="submitLog(nextAction.action)">
-				{{ __("Confirm {0}", [nextAction.label]) }}
-			</Button>
+			<button
+				type="button"
+				class="disabled:opacity-70"
+				:class="[ACTION_BUTTON_CLASSES, nextAction.buttonClasses]"
+				:disabled="checkins.insert.loading"
+				@click="submitLog(nextAction.action)"
+			>
+				<LoadingIndicator v-if="checkins.insert.loading" class="h-10 w-10 shrink-0" />
+				<FeatherIcon
+					v-else
+					:name="nextAction.icon"
+					class="h-10 w-10 shrink-0"
+					aria-hidden="true"
+				/>
+				<span class="flex flex-col items-center">
+					<span lang="km" class="text-2xl font-bold leading-relaxed">
+						បញ្ជាក់{{ nextAction.khmerLabel }}
+					</span>
+					<span class="text-base font-medium">
+						{{ __("Confirm {0}", [nextAction.label]) }}
+					</span>
+				</span>
+			</button>
 		</div>
 	</ion-modal>
 </template>
 
 <script setup>
-import { createListResource, toast, FeatherIcon } from "frappe-ui"
+import { createListResource, toast, FeatherIcon, LoadingIndicator } from "frappe-ui"
 import { computed, inject, ref, onMounted, onBeforeUnmount } from "vue"
 import { IonModal, modalController } from "@ionic/vue"
 
@@ -86,6 +115,10 @@ import { formatTimestamp } from "@/utils/formatters"
 import { settings } from "@/data/settings"
 
 const DOCTYPE = "Employee Checkin"
+
+// shared by the check-in/out button and its confirm button, so they always look the same
+const ACTION_BUTTON_CLASSES =
+	"flex min-h-[5.25rem] w-full items-center justify-center gap-4 rounded-2xl px-4 py-4 text-white shadow-lg transition-colors focus:outline-none focus-visible:ring-4"
 
 const socket = inject("$socket")
 const employee = inject("$employee")
@@ -117,8 +150,20 @@ const lastLogType = computed(() => {
 
 const nextAction = computed(() => {
 	return lastLog?.value?.log_type === "IN"
-		? { action: "OUT", label: __("Check Out") }
-		: { action: "IN", label: __("Check In") }
+		? {
+				action: "OUT",
+				label: __("Check Out"),
+				khmerLabel: "ចេញពីធ្វើការ",
+				icon: "log-out",
+				buttonClasses: "bg-red-600 active:bg-red-800 focus-visible:ring-red-300",
+		  }
+		: {
+				action: "IN",
+				label: __("Check In"),
+				khmerLabel: "ចូលធ្វើការ",
+				icon: "log-in",
+				buttonClasses: "bg-green-700 active:bg-green-900 focus-visible:ring-green-300",
+		  }
 })
 
 function handleLocationSuccess(position) {
